@@ -5,10 +5,16 @@ on:
       url:
         description: Page to test
         default: https://wonderhop.io/en/
+      script:
+        description: Test script (test.mjs = keyboard on the home page, arene.mjs = Arena pages)
+        default: test.mjs
+      lot:
+        description: "arene.mjs only: prod or dev"
+        default: dev
 jobs:
   safari:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -40,7 +46,9 @@ jobs:
       - name: Test
         env:
           URL: ${{ inputs.url }}
-        run: node test.mjs
+          LOT: ${{ inputs.lot }}
+          SCRIPT: ${{ inputs.script }}
+        run: node "$SCRIPT"
       - if: always()
         uses: actions/upload-artifact@v4
         with:
