@@ -87,8 +87,20 @@ try {
   await natif(async () => { for (const b of await d.$$(`-ios predicate string:type == "XCUIElementTypeButton" AND (label ==[c] "Close" OR name ==[c] "Close")`)) await b.click().catch(() => {}); }).catch(() => {});
 
   // the account panel, by a real tap on the pill
-  await toucher('button[aria-label*="compte Hop"]');
-  if (!(await attendre(() => !!document.querySelector(".panneau-compte input[type=email]"), 20))) throw new Error("panneau du compte absent");
+  // a first tap is sometimes ignored right after start-up: up to three real taps, then a native click
+  const panneauOuvert = () => !!document.querySelector(".panneau-compte input[type=email]");
+  let panneauVu = false;
+  for (let essai = 0; essai < 3 && !panneauVu; essai++) {
+    await toucher('button[aria-label*="compte Hop"]');
+    panneauVu = await attendre(panneauOuvert, 8);
+    console.log("account pill tap", essai + 1, panneauVu ? "panel open" : "no panel");
+  }
+  if (!panneauVu) {
+    await natif(async () => { await (await d.$(`-ios predicate string:type == "XCUIElementTypeButton" AND label CONTAINS[c] "compte Hop"`)).click(); });
+    panneauVu = await attendre(panneauOuvert, 15);
+    console.log("account pill native click", panneauVu ? "panel open" : "no panel");
+  }
+  if (!panneauVu) throw new Error("panneau du compte absent");
   // "send me the link": answered in the page (the request with its email was made before the run)
   await d.execute((courriel) => {
     const f = window.fetch;
