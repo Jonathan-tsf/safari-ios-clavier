@@ -110,7 +110,8 @@ try {
   await d.execute(() => {
     window.__j = []; const t0 = performance.now();
     const note = (ev) => { const vv = visualViewport, i = document.getElementById("compte-code-champ"), r = i && i.getBoundingClientRect();
-      window.__j.push([Math.round(performance.now() - t0), ev, +vv.scale.toFixed(3), Math.round(vv.height), Math.round(vv.offsetTop), innerWidth, document.documentElement.scrollWidth, document.activeElement && document.activeElement.id, r ? Math.round(r.top) : null, r ? Math.round(r.bottom) : null, i ? i.value.length : null]); };
+      const b = document.querySelector(".compte-code .compte-bouton"), rb = b && b.getBoundingClientRect();
+      window.__j.push([Math.round(performance.now() - t0), ev, +vv.scale.toFixed(3), Math.round(vv.height), Math.round(vv.offsetTop), innerWidth, document.documentElement.scrollWidth, document.activeElement && document.activeElement.id, r ? Math.round(r.top) : null, r ? Math.round(r.bottom) : null, i ? i.value.length : null, rb ? Math.round(rb.top) : null, rb ? Math.round(rb.bottom) : null]); };
     window.__ji = setInterval(() => note("."), 100);
     visualViewport.addEventListener("resize", () => note("vv-resize"));
     document.addEventListener("focusin", () => note("focusin"));
@@ -130,6 +131,16 @@ try {
   const j = await d.execute(() => window.__j).catch((e) => { console.log("journal illisible", e.message); return []; });
   writeFileSync("out/journal.json", JSON.stringify(j));
   resultats.zoomMax = Math.max(...j.map((x) => x[2]));
+  // keyboard open (visible height clearly below the screen): field AND button inside the visible area, above the keyboard
+  const ouvert = j.filter((x) => x[3] < 700 && x[1] === ".");
+  const dernier = ouvert[ouvert.length - 1];
+  if (dernier) {
+    const [, , , vvH, vvTop, , , , champHaut, champBas, , boutonHaut, boutonBas] = dernier;
+    const hautClavier = vvTop + vvH;
+    resultats.visible = { hautClavier, vvTop, champHaut, champBas, boutonHaut, boutonBas,
+      champVisible: champHaut >= vvTop && champBas < hautClavier, boutonVisible: boutonHaut >= vvTop && boutonBas < hautClavier };
+  }
+  console.log("RESULTAT visible au-dessus du clavier", JSON.stringify(resultats.visible ?? "clavier jamais ouvert"));
   resultats.debordeMax = Math.max(...j.map((x) => x[6] - x[5]));
   for (const x of j.filter((x, i) => x[1] !== "." || i % 10 === 0)) console.log("JOURNAL", JSON.stringify(x));
   resultats.faux = await d.execute(() => document.getElementById("compte-code-message")?.textContent ?? null);
