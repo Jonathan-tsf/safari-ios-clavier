@@ -49,12 +49,19 @@ jobs:
           LOT: ${{ inputs.lot }}
           SCRIPT: ${{ inputs.script }}
           # compte-code.mjs only: the 6-digit code of a sign-in request made just before the run (DEV)
-          CODE: ${{ secrets.DEV_CODE_CONNEXION }}
+          CODE: ${{ inputs.script == 'compte-code.mjs' && secrets.DEV_CODE_CONNEXION || '' }}
         run: node "$SCRIPT"
-      - if: always()
+      # Public repository: compte-code.mjs never uploads appium.log (it holds the keys tapped for the code).
+      - if: always() && inputs.script != 'compte-code.mjs'
         uses: actions/upload-artifact@v4
         with:
           name: results
           path: |
             out/
             appium.log
+      - if: always() && inputs.script == 'compte-code.mjs'
+        uses: actions/upload-artifact@v4
+        with:
+          name: results
+          retention-days: 1
+          path: out/

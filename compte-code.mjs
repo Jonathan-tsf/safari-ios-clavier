@@ -7,6 +7,7 @@
 import { remote } from "webdriverio";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { execSync, spawn } from "node:child_process";
+import { randomInt } from "node:crypto";
 
 mkdirSync("out", { recursive: true });
 const URL = process.env.URL || "";
@@ -14,7 +15,9 @@ const CODE = process.env.CODE || "";
 const COURRIEL = "jonat.tapiero+wonderhop@gmail.com";
 if (!/^https:\/\/amis\.d24fxhqaj8oukz\.amplifyapp\.com\//.test(URL)) throw new Error("DEV (amis.X) only");
 if (!/^\d{6}$/.test(CODE)) throw new Error("CODE secret missing");
-const FAUX = [...CODE].map((c) => String((Number(c) + 1) % 10)).join("");
+// the wrong code: random, never derived from the right one
+let FAUX;
+do FAUX = Array.from({ length: 6 }, () => String(randomInt(10))).join(""); while (FAUX === CODE);
 
 const devs = JSON.parse(execSync("xcrun simctl list devices available -j").toString()).devices;
 const runtime = Object.keys(devs).filter((k) => k.includes("iOS")).sort().pop();
@@ -132,14 +135,16 @@ try {
   resultats.faux = await d.execute(() => document.getElementById("compte-code-message")?.textContent ?? null);
   console.log("RESULTAT code faux", JSON.stringify({ message: resultats.faux, zoomMax: resultats.zoomMax, debordeMax: resultats.debordeMax }));
 
+  // no video and no screenshot while the right code is on screen (public repository): the video stops here
+  video.kill("SIGINT");
   // clear the field (delete key, else from the page), then the right code on the keypad
   const efface = await natif(async () => { const k = await d.$(`-ios predicate string:type == "XCUIElementTypeKey" AND (label ==[c] "delete" OR label ==[c] "Delete")`); if (!(await k.isExisting())) return false; for (let i = 0; i < 6; i++) { await k.click(); await pause(120); } return true; }).catch(() => false);
   if (!efface) await d.execute(() => { const i = document.getElementById("compte-code-champ"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, ""); i.dispatchEvent(new Event("input", { bubbles: true })); i.focus(); });
   console.log("field cleared with", efface ? "the delete key" : "the page");
+  await capture("champ-vide");
   await taperNatif(CODE);
-  await pause(1500);
-  await capture("code-juste-bienvenue");
-  await pause(9000);
+  // screenshot only once signed in (the welcome screen, then the game reloads)
+  await pause(10500);
   resultats.apres = await d.execute(() => { const c = JSON.parse(localStorage.getItem("cielabysses.compte") || "null"); return { courriel: c && c.courriel, session: !!(c && c.session), zoom: visualViewport.scale }; });
   console.log("RESULTAT connecte", JSON.stringify(resultats.apres));
   await capture("connecte");
