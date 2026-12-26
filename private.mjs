@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 mkdirSync("out", { recursive: true });
 // LOT=probe: a tiny page served here (the simulator shares the host network) that shows its own counters on screen:
 // LS = visits seen by localStorage, ST = visits seen by history.state. After a kill, "LS=1 ST=2" = storage wiped, state kept.
-const PROBE = process.env.LOT === "probe";
+const PROBE = /^probe/.test(process.env.LOT ?? ""), NORMAL = process.env.LOT === "probe-normal"; // probe-normal: same page, normal tab
 if (PROBE) createServer((_, r) => r.writeHead(200, { "content-type": "text/html" }).end(`<!doctype html><meta name=viewport content="width=device-width"><title>probe</title><body style="font:700 22px monospace;padding:90px 10px">
 <p id=o>...</p><script>const ls=+(localStorage.getItem("n")||0)+1;localStorage.setItem("n",ls);const st=((history.state||{}).n||0)+1;history.replaceState({n:st,big:"x".repeat(+(new URLSearchParams(location.search).get("big")||0))},"");
 const nav=performance.getEntriesByType("navigation")[0].type,say=(s)=>{document.getElementById("o").textContent="LS="+ls+" ST="+st+" NAV="+nav+" SIGN="+s};
@@ -52,7 +52,7 @@ try {
   // --- private tab
   await toucher("tab overview", `name == "TabOverviewButton" OR label == "Tabs" OR label == "Show tab overview"`, 6000) || (await toucher("more", `name == "MoreMenuButton" OR label == "More" OR label == "Page Menu"`, 6000), await shot("menu"), await toucher("tabs in menu", `label CONTAINS[c] "All Tabs" OR label CONTAINS[c] "Tab Overview"`, 6000));
   await shot("tabs");
-  await toucher("private group", `name == "CapsuleTabGroup" AND label BEGINSWITH "Private"`, 8000);
+  if (!NORMAL) await toucher("private group", `name == "CapsuleTabGroup" AND label BEGINSWITH "Private"`, 8000);
   await pause(2000);
   for (const p of [`label == "Continue"`, `label == "Not Now"`, `label CONTAINS[c] "Turn On"`]) await toucher("private intro", p, 2500);
   await shot("private-group");
@@ -70,7 +70,15 @@ try {
     await toucher("unlock", `label CONTAINS[c] "Unlock"`, 2500);
   };
   if (PROBE) {
-    const r = [await texte("before")]; await kill("1"); r.push(await texte("after-kill-1")); await kill("2"); r.push(await texte("after-kill-2"));
+    // What the phone does to free memory: 1. only the page process dies; 2. the network process too (it holds the private
+    // storage); 3. the whole app, after a longer stay in the background (time to save the tab).
+    const pids = (nom) => execSync(`pgrep -f "WebKit.${nom}" | wc -l`).toString().trim();
+    const derriere = async (ms) => { await d.switchContext("NATIVE_APP").catch(() => {}); await d.execute("mobile: pressButton", { name: "home" }).catch((e) => console.log("home", e.message)); await pause(ms); };
+    const revenir = async () => { await d.execute("mobile: activateApp", { bundleId: SAFARI }).catch((e) => console.log("activate", e.message)); await pause(8000); await toucher("unlock", `label CONTAINS[c] "Unlock"`, 1500); };
+    const r = { before: await texte("before") };
+    await derriere(8000); console.log("PIDS", pids("WebContent"), pids("Networking")); execSync('pkill -9 -f "WebKit.WebContent" || true'); await pause(2000); await revenir(); r.pageProcessKilled = await texte("page-process-killed");
+    await derriere(8000); execSync('pkill -9 -f "WebKit.WebContent"; pkill -9 -f "WebKit.Networking" || true'); await pause(2000); await revenir(); r.networkProcessKilled = await texte("network-process-killed");
+    await derriere(45000); execSync(`xcrun simctl terminate ${iphone.udid} ${SAFARI} || true`); await pause(3000); await revenir(); r.appKilled = await texte("app-killed");
     console.log("RESULT", JSON.stringify(r));
   } else {
     await shot("before"); await kill("1"); const a = await noter("after-kill-1"); // a private page can be inspected only after a restart of Safari
