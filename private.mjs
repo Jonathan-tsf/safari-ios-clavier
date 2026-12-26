@@ -33,7 +33,7 @@ const page = async () => {
   }
   return false;
 };
-const ETAT = () => ({ url: location.href, nav: performance.getEntriesByType("navigation")[0]?.type, id: localStorage.getItem("cielabysses.appareil"), days: localStorage.getItem("cielabysses.jours"), mark: localStorage.getItem("wonderhop.essai"), keys: localStorage.length, state: Object.keys(history.state ?? {}), saved: Object.keys(history.state?.whOnglet?.k ?? {}).length });
+const ETAT = () => ({ url: location.href, nav: performance.getEntriesByType("navigation")[0]?.type, id: localStorage.getItem("cielabysses.appareil"), days: localStorage.getItem("cielabysses.jours"), mark: localStorage.getItem("wonderhop.essai"), keys: localStorage.length, stateMark: history.state?.essai ?? null, webdriver: navigator.webdriver, title: document.title.slice(0, 40), state: Object.keys(history.state ?? {}), saved: Object.keys(history.state?.whOnglet?.k ?? {}).length });
 const SIGNE = () => window.__signe ?? (navigator.storage?.getDirectory ? (navigator.storage.getDirectory().then(() => (window.__signe = "allowed"), (e) => (window.__signe = "refused: " + e.name + ": " + e.message)), "pending") : "absent");
 const noter = async (nom) => { const ok = await page(); const s = ok ? await d.execute(ETAT).catch((e) => ({ err: e.message })) : { err: "no page" }; if (ok) { await d.execute(SIGNE).catch(() => {}); await pause(800); s.sign = await d.execute(SIGNE).catch((e) => e.message); } console.log("STEP", nom, JSON.stringify(s)); log.push({ nom, ...s }); await shot(nom); return s; };
 const adresse = async () => { // type the address in the current tab
@@ -44,14 +44,16 @@ try {
   // --- private tab
   await toucher("tab overview", `name == "TabOverviewButton" OR label == "Tabs" OR label == "Show tab overview"`, 6000) || (await toucher("more", `name == "MoreMenuButton" OR label == "More" OR label == "Page Menu"`, 6000), await shot("menu"), await toucher("tabs in menu", `label CONTAINS[c] "All Tabs" OR label CONTAINS[c] "Tab Overview"`, 6000));
   await shot("tabs");
-  await toucher("private group", `label == "Private" OR name CONTAINS[c] "Private"`, 8000);
+  await toucher("private group", `name == "CapsuleTabGroup" AND label BEGINSWITH "Private"`, 8000);
+  await pause(2000);
   for (const p of [`label == "Continue"`, `label == "Not Now"`, `label CONTAINS[c] "Turn On"`]) await toucher("private intro", p, 2500);
   await shot("private-group");
   await toucher("new tab", `name == "NewTabButton" OR label == "New tab" OR label == "New Tab"`, 8000);
   await shot("private-new-tab");
   await adresse();
   const a = await noter("private-first");
-  if (await page()) await d.execute(() => { localStorage.setItem("wonderhop.moi", "1"); localStorage.setItem("cielabysses.jours", "[81,82,83]"); localStorage.setItem("wonderhop.essai", "kept"); });
+  if (!String(a.sign).startsWith("refused")) console.log("NOTE this tab does not look private:", a.sign);
+  if (await page()) await d.execute(() => { localStorage.setItem("wonderhop.moi", "1"); localStorage.setItem("cielabysses.jours", "[81,82,83]"); localStorage.setItem("wonderhop.essai", "kept"); history.replaceState({ ...(history.state ?? {}), essai: "kept" }, ""); });
   const avant = await noter("private-before");
   // --- home (the page goes to the background), then the system kills Safari
   await d.switchContext("NATIVE_APP"); await d.execute("mobile: pressButton", { name: "home" }).catch((e) => console.log("home", e.message)); await pause(6000);
@@ -59,6 +61,6 @@ try {
   await d.execute("mobile: activateApp", { bundleId: SAFARI }).catch((e) => console.log("activate", e.message)); await pause(12000);
   await shot("reopened"); await toucher("unlock", `label CONTAINS[c] "Unlock"`, 2500);
   const apres = await noter("private-after-kill");
-  console.log("RESULT", JSON.stringify({ sameId: !!avant.id && avant.id === apres.id, days: apres.days, mark: apres.mark, nav: apres.nav, sign: apres.sign, savedBefore: avant.saved, firstId: a.id }));
+  console.log("RESULT", JSON.stringify({ sameId: !!avant.id && avant.id === apres.id, days: apres.days, mark: apres.mark, stateMark: apres.stateMark, nav: apres.nav, sign: apres.sign, savedBefore: avant.saved, firstId: a.id }));
 } catch (e) { console.log("FAILED", e.stack); await shot("failure"); process.exitCode = 1; }
 finally { writeFileSync("out/log.json", JSON.stringify(log, null, 1)); await d.deleteSession().catch(() => {}); }
