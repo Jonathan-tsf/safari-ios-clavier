@@ -69,12 +69,14 @@ try {
     await d.execute("mobile: activateApp", { bundleId: SAFARI }).catch((e) => console.log("activate", e.message)); await pause(12000);
     await toucher("unlock", `label CONTAINS[c] "Unlock"`, 2500);
   };
+  const pids = (nom) => execSync(`pgrep -f "WebKit.${nom}" | wc -l`).toString().trim();
+  const derriere = async (ms) => { await d.switchContext("NATIVE_APP").catch(() => {}); await d.execute("mobile: pressButton", { name: "home" }).catch((e) => console.log("home", e.message)); await pause(ms); };
+  const revenir = async () => { await d.execute("mobile: activateApp", { bundleId: SAFARI }).catch((e) => console.log("activate", e.message)); await pause(8000); await toucher("unlock", `label CONTAINS[c] "Unlock"`, 1500); };
+  // memory released: Safari stays alive, its page and network processes (which hold the private storage) are killed
+  const vider = async () => { await derriere(8000); console.log("PIDS", pids("WebContent"), pids("Networking")); execSync('pkill -9 -f "WebKit.WebContent"; pkill -9 -f "WebKit.Networking" || true'); await pause(2000); console.log("KILLED processes, Safari running:", execSync(`xcrun simctl spawn ${iphone.udid} launchctl list | grep -c "UIKitApplication:${SAFARI}" || true`).toString().trim()); await revenir(); };
   if (PROBE) {
     // What the phone does to free memory: 1. only the page process dies; 2. the network process too (it holds the private
     // storage); 3. the whole app, after a longer stay in the background (time to save the tab).
-    const pids = (nom) => execSync(`pgrep -f "WebKit.${nom}" | wc -l`).toString().trim();
-    const derriere = async (ms) => { await d.switchContext("NATIVE_APP").catch(() => {}); await d.execute("mobile: pressButton", { name: "home" }).catch((e) => console.log("home", e.message)); await pause(ms); };
-    const revenir = async () => { await d.execute("mobile: activateApp", { bundleId: SAFARI }).catch((e) => console.log("activate", e.message)); await pause(8000); await toucher("unlock", `label CONTAINS[c] "Unlock"`, 1500); };
     const r = { before: await texte("before") };
     await derriere(8000); console.log("PIDS", pids("WebContent"), pids("Networking")); execSync('pkill -9 -f "WebKit.WebContent" || true'); await pause(2000); await revenir(); r.pageProcessKilled = await texte("page-process-killed");
     await derriere(8000); execSync('pkill -9 -f "WebKit.WebContent"; pkill -9 -f "WebKit.Networking" || true'); await pause(2000); await revenir(); r.networkProcessKilled = await texte("network-process-killed");
@@ -83,8 +85,8 @@ try {
   } else {
     await shot("before"); await kill("1"); const a = await noter("after-kill-1"); // a private page can be inspected only after a restart of Safari
     if (await page()) await d.execute(() => { localStorage.setItem("wonderhop.moi", "1"); localStorage.setItem("cielabysses.jours", "[81,82,83]"); localStorage.setItem("wonderhop.essai", "kept"); localStorage.setItem("zz.raw", "kept"); history.replaceState({ ...(history.state ?? {}), essai: "kept" }, ""); });
-    const avant = await noter("marked"); await kill("2"); const apres = await noter("after-kill-2");
+    const avant = await noter("marked"); await (process.env.LOT === "memory" ? vider() : kill("2")); const apres = await noter("after-kill-2");
     console.log("RESULT", JSON.stringify({ sameId: !!avant.id && avant.id === apres.id, id1: a.id, id2: apres.id, days: apres.days, mark: apres.mark, storageWiped: avant.raw === "kept" && apres.raw === null, stateMark: apres.stateMark, nav: apres.nav, sign: apres.sign }));
   }
 } catch (e) { console.log("FAILED", e.stack); await shot("failure"); process.exitCode = 1; }
-finally { writeFileSync("out/log.json", JSON.stringify(log, null, 1)); await d.deleteSession().catch(() => {}); }
+finally { writeFileSync("out/log.json", JSON.stringify(log, null, 1)); await Promise.race([d.deleteSession().catch(() => {}), pause(15000)]); process.exit(process.exitCode ?? 0); }
