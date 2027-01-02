@@ -7,12 +7,18 @@ jobs:
   layout:
     runs-on: ubuntu-latest
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm i playwright@1 && npx playwright install --with-deps chromium webkit
       - run: node layout.mjs
+        env:
+          PART: ${{ matrix.part }}
       - if: always()
         uses: actions/upload-artifact@v4
-        with: { name: layout, path: out/ }
+        with: { name: 'layout-${{ matrix.part }}', path: out/ }
