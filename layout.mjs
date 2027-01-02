@@ -11,7 +11,7 @@ for (const [engine, nom, width, height] of ALL.filter((_, i) => i % 4 === Number
   await c.route(/hopwink\.io/, (r) => r.fulfill({ contentType: "text/html", body: "ok" }));
   const p = await c.newPage(); p.setDefaultTimeout(20000); p.on("pageerror", (e) => console.log("  page error", e.message.slice(0, 160)));
   try {
-    await p.goto(BASE + "?mock&fini&fin4&essais=envoi-b&carte-hopwink=retour", { waitUntil: "load" });
+    await p.goto(BASE + "?mock&fini&fin4&essais=envoi-b&carte-hopwink=4", { waitUntil: "load" });
     const home = p.locator(".fin-actions button").last(); await home.waitFor(); await p.waitForTimeout(2500);
     await p.screenshot({ path: `out/${nom}-1.png` });
     const m = await p.evaluate(() => { const q = (s) => { const e = document.querySelector(s); return e ? Math.round(e.getBoundingClientRect().top) : null; }; const h = [...document.querySelectorAll(".fin-actions button")].pop().getBoundingClientRect(); return { homeTop: Math.round(h.top), homeBottom: Math.round(h.bottom), share: q(".fin-partage-or"), unlimited: q(".fin-illimite"), inner: innerHeight, compact: !!document.querySelector(".fin-compacte") }; });
