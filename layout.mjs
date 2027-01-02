@@ -2,10 +2,10 @@
 import { chromium, webkit } from "playwright";
 import { mkdirSync } from "node:fs";
 mkdirSync("out", { recursive: true });
-const BASE = "https://dev.d24fxhqaj8oukz.amplifyapp.com/en/";
+const BASE = "https://carte-hopwink.d24fxhqaj8oukz.amplifyapp.com/en/";
 const ALL = [["webkit", "iphone-393x659", 393, 659], ["webkit", "iphone-small-375x548", 375, 548], ["webkit", "iphone-max-430x739", 430, 739], ["chromium", "android-412x785", 412, 785], ["chromium", "android-360x660", 360, 660], ["chromium", "android-size-of-iphone-393x659", 393, 659], ["chromium", "desktop-1440x800", 1440, 800]];
 const UA = { webkit: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1", chromium: "Mozilla/5.0 (Linux; Android 15; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36" };
-for (const [engine, nom, width, height] of ALL) {
+for (const [engine, nom, width, height] of ALL.filter((_, i) => i % 4 === Number(process.env.PART))) {
   const b = await { chromium, webkit }[engine].launch();
   const phone = width < 800;
   const c = await b.newContext({ viewport: { width, height }, locale: "en-US", deviceScaleFactor: 2, hasTouch: phone, isMobile: phone, ...(phone ? { userAgent: UA[engine] } : {}) });
