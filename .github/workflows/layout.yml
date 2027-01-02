@@ -1,0 +1,18 @@
+name: Layout check
+on:
+  push:
+    branches: [window-check]
+    paths: [layout.mjs]
+jobs:
+  layout:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i playwright@1 && npx playwright install --with-deps chromium webkit
+      - run: node layout.mjs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: layout, path: out/ }
